@@ -2732,7 +2732,7 @@ function renderSelection() {
   const totals=`<div class="selection-totals"><p class="selection-count">已选订单 ${chosen.length} 笔</p><p class="selection-estimate"><span class="label">预计开票金额</span><strong class="amount">${money(estimate)}</strong></p></div>`;
   const review=btn('核对开票信息','start-review',undefined,'primary',!chosen.length||exceedsLimit||chosen.some(o=>eligibility(o)));
   const limitHint=exceedsLimit?notice('超出订单笔数上限',`本次最多可选 ${flags.limit} 笔，请移除多余订单。`,true):'';
-  frame('选择订单',tools+`<main class="selection-list">${limitHint+(entries||empty('暂无已选订单'))}</main>`,footer(totals+review,'selection-footer'));
+  frame('已选待开票订单',tools+`<main class="selection-list">${limitHint+(entries||empty('暂无已选订单'))}</main>`,footer(totals+review,'selection-footer'));
 }
 function renderQueryResult() {
   const cards=current.ids.map(id=>{
