@@ -22,19 +22,16 @@ main{padding:var(--gap) var(--gutter) 16px;display:grid;gap:var(--gap)}.box{back
 .attach{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}.add-image{border:1px dashed var(--border);width:54px;height:54px;border-radius:var(--radius);display:grid;place-items:center;color:var(--muted);cursor:pointer}.add-image{position:relative}.add-image input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.add-image:focus-within{outline:2px solid var(--link);outline-offset:2px}.file-tag{font-size:12px;background:var(--surface);border-radius:6px;padding:3px 5px 3px 8px;max-width:100%;overflow-wrap:anywhere;display:flex;align-items:center;gap:4px}.file-tag button{padding:5px}.notes-count{text-align:right;margin-top:2px}.choice{display:flex;gap:6px;align-items:center;min-height:44px}.choice input{accent-color:var(--black)}.choice + .choice{border-top:.5px solid var(--line)}.status-head{display:flex;gap:10px;align-items:center;padding:10px 3px}.status-symbol{width:30px;height:30px;border-radius:var(--pill);background:var(--surface);display:grid;place-items:center}.status-head h2{font-size:16px}.status-head .status-symbol.positive{background:#eaf7ef}.status-head .status-symbol.negative{background:#fff1f2}.status-head .status-symbol.ongoing{background:var(--warm)}.qr-card{text-align:center;padding:24px 12px}.qr-code{border-radius:var(--radius);padding:0;margin:16px auto;display:block;color:var(--black)}.qr-code img{display:block;width:172px;height:172px}.qr-card .amount{font-size:30px;display:block}.qr-lead{padding:5px 1px}.ticket-link{padding:5px 0}.invoice-title{font-weight:650}.small-state{font-size:12px;margin-top:2px}.buyer-success{text-align:center;padding:32px 12px}.buyer-success .bi{color:var(--green);font-size:28px;margin-bottom:10px}
 dialog{border:0;border-radius:16px;padding:18px 16px 14px;width:min(calc(100% - 48px),340px);box-shadow:0 12px 36px #13182030;color:var(--ink)}dialog::backdrop{background:#11182058}dialog h2{font-size:16px;margin-bottom:6px}dialog p{margin-bottom:14px;color:var(--muted)}dialog .split>*{flex:1}.toast{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#292929;color:white;border-radius:var(--radius);padding:9px 14px;z-index:10;max-width:300px;text-align:center}
 @media(min-width:620px){#app{box-shadow:0 0 0 1px #dfe2e4,0 8px 30px #191e2510}}@media(max-width:360px){.tabs{gap:10px}.record-head .amount{font-size:16px}.btn{padding:0 10px}}
-.invoice-type-card h2{margin-bottom:6px}
-.invoice-type-card .invoice-amount{min-height:36px}
-.invoice-type-card .cell-link{min-height:36px;border-top:.5px solid var(--line)}
 .order-card{position:relative}
 .order-card .card-open::after{content:"";position:absolute;inset:0;border-radius:var(--radius);cursor:pointer}
 .order-card .card-open:focus-visible::after{outline:2px solid var(--link);outline-offset:2px}
 .order-card .card-actions button{position:relative;z-index:1}
 .amount-summary .check-total{border-top:.5px solid var(--line);padding:10px 0 0}
 .amount-summary .amount-detail-link{display:flex;justify-content:flex-end;margin-top:2px}
-.single-content{flex-wrap:wrap;gap:4px 12px}
-.single-content-options{display:flex;gap:10px;flex-wrap:wrap}
-.single-content-options .choice{min-height:36px}
-.single-content-options .choice+.choice{border-top:0}
+.application-content{flex-wrap:wrap;gap:4px 12px}
+.application-content-options{display:flex;gap:10px;flex-wrap:wrap}
+.application-content-options .choice{min-height:36px}
+.application-content-options .choice+.choice{border-top:0}
 .single-application .input-row textarea{height:108px;background:var(--surface);border-color:transparent;resize:none}
 .single-submit .single-amount{flex:1}
 .single-submit .single-amount .amount{font-size:18px;color:var(--red)}
@@ -2773,22 +2770,16 @@ function contentName(d) {
 function currentLines() {
   return linesFor(draft.ids);
 }
-function byOrder(lines) {
-  const groups=new Map();
-  for(const line of lines) {
-    if(!groups.has(line.orderId))groups.set(line.orderId,[]);
-    groups.get(line.orderId).push(line);
-  }
-  return [...groups];
+function applicationFields(value,single=false) {
+  const choices=`<div class="row application-content"><span class="label">开票内容</span><div class="application-content-options">${contentChoices(value)}</div></div>`;
+  return box(choices+selectedProjectRow(value)+formFields(value,single));
 }
 function renderSingleApplication() {
   const o=orderBy(draft.ids[0]);
   const info=box('<h2>订单信息</h2>'+pairs([['订单号',esc(o.id)],['门店名称',esc(o.source.name)],['门店号',esc(o.source.code)],['下单时间',esc(o.at)]]));
-  const choices=`<div class="row single-content"><span class="label">开票内容</span><div class="single-content-options">${contentChoices(draft)}</div></div>`;
-  const application=box(choices+selectedProjectRow(draft)+formFields(draft,true));
   const amount=`<div class="single-amount"><div><span class="label">开票金额 </span><strong class="amount">${money(orderAmounts(o).available)}</strong></div>${textButton('查看明细','order-amounts',o.id)}</div>`;
   const foot=footer(amount+btn('申请开票','generate'),'single-submit');
-  frame('专票申请',`<main class="single-application">${info+orderGoods(o)+application}</main>`,foot);
+  frame('专票申请',`<main class="single-application">${info+orderGoods(o)+applicationFields(draft,true)}</main>`,foot);
 }
 function renderReview() {
   const lines=currentLines();
@@ -2796,13 +2787,8 @@ function renderReview() {
   const total=`<div class="check-total"><span>预计开票金额</span><strong class="amount">${estimatedAmount}</strong></div>`;
   const detail=`<div class="amount-detail-link">${textButton('查看明细','review-amounts')}</div>`;
   const summary=box(rowLink('已选订单',`<span>共 ${draft.ids.length} 笔</span>`,'review-orders')+total+detail,'amount-summary');
-  const amount=`<div class="row invoice-amount"><span>开票金额</span><strong class="amount">${estimatedAmount}</strong></div>`;
-  const items=rowLink('开票项目',`<span class="label">${lines.length} 项</span>`,'ticket-items');
-  const content=rowLink('开票内容',`<span class="label">${esc(contentName(draft))}</span>`,'content-picker');
-  const invoice=box(`<h2>${typeNames.special}</h2>`+amount+items+content,'invoice-type-card');
-  const fields=box(formFields(draft));
   const foot=footer(btn('确认申请','generate',undefined,'primary',!lines.length));
-  frame('核对开票信息',main(summary+invoice+fields),foot);
+  frame('核对开票信息',main(summary+applicationFields(draft)),foot);
 }
 function showOrderAmounts(id) {
   const o=orderBy(id);
@@ -2840,12 +2826,6 @@ function formFields(value,single=false) {
   const imageLabel=single?'<span>补充图片</span>'+imageHelp:`<div class="attachment-label"><span>补充图片</span>${imageHelp}</div>`;
   return `<div class="input-row"><label for="reason">申请原因 <span class="required">*</span></label>${reasonHint}<textarea id="reason" maxlength="100" placeholder="请填写申请原因">${esc(value.reason)}</textarea><p class="notes-count hint"><span id="notes-count">${value.reason.length}</span>/100</p><p id="reason-error" role="alert" class="form-error" hidden>请填写申请原因</p></div>
     <div class="input-row">${imageLabel}<div class="attach">${files}${value.files.length<3?`<label class="add-image" aria-label="上传补充图片">${icon('plus')}<input aria-label="上传补充图片" id="attachment" type="file" accept="image/*" multiple></label>`:''}</div></div>`;
-}
-function renderTicketItems() {
-  const lines=currentLines();
-  const cards=byOrder(lines).map(([id,items])=>box(`<h2 class="group-label">订单号 ${id}</h2>`+items.map(i=>
-    `<div class="item"><div>${esc(i.name)}<p class="secondary">${esc(i.description)}${i.returned?' · 已退 '+i.returned+' 件':''}</p></div><span>${i.netQty}</span><span class="amount">${money(i.total)}</span></div>`).join(''))).join('');
-  frame(typeNames.special,main(box(`<div class="row"><span>共 ${lines.length} 项商品</span><strong class="amount">${money(sumLines(lines))}</strong></div>`)+(cards||empty('暂无可开票商品'))),footer(btn('完成','back')));
 }
 function contentChoices(v) {
   return [['detail','商品明细'],['project','指定项目']].map(([key,label])=>`<label class="choice"><input type="radio" name="bill-content" value="${key}" ${v.content===key?'checked':''}>${label}</label>`).join('');
@@ -3040,7 +3020,6 @@ function render() {
     case 'single-application': return renderSingleApplication();
     case 'review': return renderReview();
     case 'amount-orders': return renderAmountOrders();
-    case 'ticket-items': return renderTicketItems();
     case 'content-picker': return renderContentPicker();
     case 'order-links': return renderOrderLinks();
     case 'qr': return renderQR();
@@ -3082,7 +3061,6 @@ const actions={
   'review-orders':()=>go('order-links',{ids:draft.ids,showAvailable:true}),
   'review-amounts':()=>draft.ids.length===1?showOrderAmounts(draft.ids[0]):go('amount-orders'),
   'order-amounts':showOrderAmounts,
-  'ticket-items':()=>go('ticket-items'),
   'content-picker':()=>go('content-picker'),
   'project-picker':showProjectPicker,
   'delete-file':id=>{(editing||draft).files.splice(Number(id),1);render();},
