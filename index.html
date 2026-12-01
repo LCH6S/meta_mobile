@@ -25,6 +25,7 @@ dialog{border:0;border-radius:16px;padding:18px 16px 14px;width:min(calc(100% - 
 .order-card{position:relative}
 .order-card .card-open::after{content:"";position:absolute;inset:0;border-radius:var(--radius);cursor:pointer}
 .order-card .card-open:focus-visible::after{outline:2px solid var(--link);outline-offset:2px}
+.order-card .card-actions{display:flex;justify-content:flex-end}
 .order-card .card-actions button{position:relative;z-index:1}
 .amount-summary .check-total{border-top:.5px solid var(--line);padding:10px 0 0}
 .amount-summary .amount-detail-link{display:flex;justify-content:flex-end;margin-top:2px}
@@ -2772,7 +2773,7 @@ function currentLines() {
 }
 function applicationFields(value,single=false) {
   const choices=`<div class="row application-content"><span class="label">开票内容</span><div class="application-content-options">${contentChoices(value)}</div></div>`;
-  return box(choices+selectedProjectRow(value)+formFields(value,single));
+  return box(choices+selectedProjectRow(value)+formFields(value,{single,showReasonHint:true}));
 }
 function renderSingleApplication() {
   const o=orderBy(draft.ids[0]);
@@ -2819,9 +2820,9 @@ function renderAmountOrders() {
   }).join('');
   frame('可开票金额明细',main(cards));
 }
-function formFields(value,single=false) {
+function formFields(value,{single=false,showReasonHint=false}={}) {
   const files=value.files.map((name,i)=>`<span class="file-tag">${esc(name)}<button type="button" aria-label="移除 ${esc(name)}" ${attrs('delete-file',i)}>${icon('close')}</button></span>`).join('');
-  const reasonHint=single?'<p class="label">仅公对公转账才可开具专票</p>':'';
+  const reasonHint=showReasonHint?'<p class="label">仅公对公转账才可开具专票</p>':'';
   const imageHelp=single?'<p class="label">请上传公对公转账付款截图</p>':`<button type="button" class="text-action" aria-haspopup="dialog" aria-controls="attachment-example" ${attrs('attachment-example')}>查看示意</button>`;
   const imageLabel=single?'<span>补充图片</span>'+imageHelp:`<div class="attachment-label"><span>补充图片</span>${imageHelp}</div>`;
   return `<div class="input-row"><label for="reason">申请原因 <span class="required">*</span></label>${reasonHint}<textarea id="reason" maxlength="100" placeholder="请填写申请原因">${esc(value.reason)}</textarea><p class="notes-count hint"><span id="notes-count">${value.reason.length}</span>/100</p><p id="reason-error" role="alert" class="form-error" hidden>请填写申请原因</p></div>
