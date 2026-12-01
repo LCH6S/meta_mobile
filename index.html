@@ -31,6 +31,15 @@ dialog{border:0;border-radius:16px;padding:18px 16px 14px;width:min(calc(100% - 
 .order-card .card-actions button{position:relative;z-index:1}
 .amount-summary .check-total{border-top:.5px solid var(--line);padding:10px 0 0}
 .amount-summary .amount-detail-link{display:flex;justify-content:flex-end;margin-top:2px}
+.single-content{flex-wrap:wrap;gap:4px 12px}
+.single-content-options{display:flex;gap:10px;flex-wrap:wrap}
+.single-content-options .choice{min-height:36px}
+.single-content-options .choice+.choice{border-top:0}
+.single-application .input-row textarea{height:108px;background:var(--surface);border-color:transparent;resize:none}
+.single-submit .single-amount{flex:1}
+.single-submit .single-amount .amount{font-size:18px;color:var(--red)}
+.single-submit .single-amount .text-action{min-height:24px;padding:0;color:var(--amber)}
+.single-submit .btn{flex:0 0 auto;min-width:104px}
 dialog.amount-sheet,dialog.project-sheet{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,440px);max-width:100%;max-height:85dvh;overflow:auto;border-radius:16px 16px 0 0;padding:12px var(--gutter) calc(16px + env(safe-area-inset-bottom))}
 .amount-sheet .section-head{margin-bottom:8px}
 .amount-sheet .section-head button{display:grid;place-items:center;width:40px;height:40px;color:var(--muted)}
@@ -2726,6 +2735,10 @@ function renderQueryResult() {
   }).join('');
   frame('订单查询结果',main(cards));
 }
+function orderGoods(o) {
+  const items=o.items.map(i=>`<div class="item"><div><span class="${i.returned===i.quantity?'returned':''}">${esc(i.name)}</span>${i.returned?`<span class="return-flag">${i.returned===i.quantity?'已退货':'已退 '+i.returned+' 件'}</span>`:''}<p class="secondary">${esc(i.description)}</p></div><span>${i.quantity}</span><span class="amount">${money(i.quantity*i.unit)}</span></div>`).join('');
+  return box('<h2>商品信息</h2>'+items+`<p class="order-total">订单合计<strong class="amount">${money(gross(o))}</strong></p>`);
+}
 function renderOrder() {
   const o=orderBy(current.id);
   const adding=current.context==='add';
@@ -2733,15 +2746,13 @@ function renderOrder() {
   const blocker=active?eligibility(o,adding):'';
   const showAmounts=active || current.context==='selected';
   const info=box('<h2>订单信息</h2>'+pairs([...orderFields(o),...(showAmounts?[expectedOrderAmount(o)]:[])]));
-  const items=o.items.map(i=>`<div class="item"><div><span class="${i.returned===i.quantity?'returned':''}">${esc(i.name)}</span>${i.returned?`<span class="return-flag">${i.returned===i.quantity?'已退货':'已退 '+i.returned+' 件'}</span>`:''}<p class="secondary">${esc(i.description)}</p></div><span>${i.quantity}</span><span class="amount">${money(i.quantity*i.unit)}</span></div>`).join('');
-  const goods=box('<h2>商品信息</h2>'+items+`<p class="order-total">订单合计<strong class="amount">${money(gross(o))}</strong></p>`);
   const amounts=orderAmounts(o);
   const pay=box('<h2>支付方式</h2>'+pairs(amounts.payments.map(p=>[p.name,money(p.paid)]),'divided'));
   const refund=amounts.refund?box(rowLink('退换货订单',`<span class="negative">1 笔，共 ${money(-amounts.refund)}</span>`,'refund-list',o.id)):'';
   const warning=blocker?notice('无法申请',messages[blocker],true)
     :o.oldOrdinary&&active?notice('已开具增值税普通发票','审批通过后，原普通发票将整张红冲并按本次申请重新开具。'):'';
-  const foot=active&&!blocker?footer(btn(adding?'添加至已选订单':'核对开票信息',adding?'commit-order':'choose-single',o.id)):'';
-  frame('订单详情',main(warning+info+goods+pay+refund),foot);
+  const foot=active&&!blocker?footer(btn(adding?'添加至已选订单':'申请专票',adding?'commit-order':'choose-single',o.id)):'';
+  frame('订单详情',main(warning+info+orderGoods(o)+pay+refund),foot);
 }
 function renderRefund(list) {
   const o=orderBy(current.id);
@@ -2769,6 +2780,15 @@ function byOrder(lines) {
     groups.get(line.orderId).push(line);
   }
   return [...groups];
+}
+function renderSingleApplication() {
+  const o=orderBy(draft.ids[0]);
+  const info=box('<h2>订单信息</h2>'+pairs([['订单号',esc(o.id)],['门店名称',esc(o.source.name)],['门店号',esc(o.source.code)],['下单时间',esc(o.at)]]));
+  const choices=`<div class="row single-content"><span class="label">开票内容</span><div class="single-content-options">${contentChoices(draft)}</div></div>`;
+  const application=box(choices+selectedProjectRow(draft)+formFields(draft,true));
+  const amount=`<div class="single-amount"><div><span class="label">开票金额 </span><strong class="amount">${money(orderAmounts(o).available)}</strong></div>${textButton('查看明细','order-amounts',o.id)}</div>`;
+  const foot=footer(amount+btn('申请开票','generate'),'single-submit');
+  frame('专票申请',`<main class="single-application">${info+orderGoods(o)+application}</main>`,foot);
 }
 function renderReview() {
   const lines=currentLines();
@@ -2813,10 +2833,13 @@ function renderAmountOrders() {
   }).join('');
   frame('可开票金额明细',main(cards));
 }
-function formFields(value) {
+function formFields(value,single=false) {
   const files=value.files.map((name,i)=>`<span class="file-tag">${esc(name)}<button type="button" aria-label="移除 ${esc(name)}" ${attrs('delete-file',i)}>${icon('close')}</button></span>`).join('');
-  return `<div class="input-row"><label for="reason">申请原因 <span class="required">*</span></label><textarea id="reason" maxlength="100" placeholder="请填写申请原因">${esc(value.reason)}</textarea><p class="notes-count hint"><span id="notes-count">${value.reason.length}</span>/100</p><p id="reason-error" role="alert" class="form-error" hidden>请填写申请原因</p></div>
-    <div class="input-row"><div class="attachment-label"><span>补充图片</span><button type="button" class="text-action" aria-haspopup="dialog" aria-controls="attachment-example" ${attrs('attachment-example')}>查看示意</button></div><div class="attach">${files}${value.files.length<3?`<label class="add-image" aria-label="上传补充图片">${icon('plus')}<input aria-label="上传补充图片" id="attachment" type="file" accept="image/*" multiple></label>`:''}</div></div>`;
+  const reasonHint=single?'<p class="label">仅公对公转账才可开具专票</p>':'';
+  const imageHelp=single?'<p class="label">请上传公对公转账付款截图</p>':`<button type="button" class="text-action" aria-haspopup="dialog" aria-controls="attachment-example" ${attrs('attachment-example')}>查看示意</button>`;
+  const imageLabel=single?'<span>补充图片</span>'+imageHelp:`<div class="attachment-label"><span>补充图片</span>${imageHelp}</div>`;
+  return `<div class="input-row"><label for="reason">申请原因 <span class="required">*</span></label>${reasonHint}<textarea id="reason" maxlength="100" placeholder="请填写申请原因">${esc(value.reason)}</textarea><p class="notes-count hint"><span id="notes-count">${value.reason.length}</span>/100</p><p id="reason-error" role="alert" class="form-error" hidden>请填写申请原因</p></div>
+    <div class="input-row">${imageLabel}<div class="attach">${files}${value.files.length<3?`<label class="add-image" aria-label="上传补充图片">${icon('plus')}<input aria-label="上传补充图片" id="attachment" type="file" accept="image/*" multiple></label>`:''}</div></div>`;
 }
 function renderTicketItems() {
   const lines=currentLines();
@@ -2824,11 +2847,15 @@ function renderTicketItems() {
     `<div class="item"><div>${esc(i.name)}<p class="secondary">${esc(i.description)}${i.returned?' · 已退 '+i.returned+' 件':''}</p></div><span>${i.netQty}</span><span class="amount">${money(i.total)}</span></div>`).join(''))).join('');
   frame(typeNames.special,main(box(`<div class="row"><span>共 ${lines.length} 项商品</span><strong class="amount">${money(sumLines(lines))}</strong></div>`)+(cards||empty('暂无可开票商品'))),footer(btn('完成','back')));
 }
+function contentChoices(v) {
+  return [['detail','商品明细'],['project','指定项目']].map(([key,label])=>`<label class="choice"><input type="radio" name="bill-content" value="${key}" ${v.content===key?'checked':''}>${label}</label>`).join('');
+}
+function selectedProjectRow(v) {
+  return v.content==='project'?rowLink('指定项目',`<span class="label">${esc(v.project)}</span>`,'project-picker'):'';
+}
 function renderContentPicker() {
   const v=editing||draft;
-  const choices=[['detail','商品明细'],['project','指定项目']].map(([key,label])=>`<label class="choice"><input type="radio" name="bill-content" value="${key}" ${v.content===key?'checked':''}>${label}</label>`).join('');
-  const projects=v.content==='project'?rowLink('指定项目',`<span class="label">${esc(v.project)}</span>`,'project-picker'):'';
-  frame('开票内容',main(box(choices+projects)),footer(btn('确定','back')));
+  frame('开票内容',main(box(contentChoices(v)+selectedProjectRow(v))),footer(btn('确定','back')));
 }
 function showProjectPicker() {
   const v=editing||draft;
@@ -3010,6 +3037,7 @@ function render() {
     case 'order': return renderOrder();
     case 'refund-list': return renderRefund(true);
     case 'refund-detail': return renderRefund(false);
+    case 'single-application': return renderSingleApplication();
     case 'review': return renderReview();
     case 'amount-orders': return renderAmountOrders();
     case 'ticket-items': return renderTicketItems();
@@ -3041,7 +3069,7 @@ const actions={
     saveMultiSelection(draft.ids);
     selectionReturn();
   },
-  'choose-single':id=>{if(!eligibility(orderBy(id))){draft.ids=[id];go('review');}},
+  'choose-single':id=>{if(!eligibility(orderBy(id))){draft.ids=[id];go('single-application');}},
   'remove':id=>{
     draft.ids=draft.ids.filter(x=>x!==id);
     saveMultiSelection(draft.ids);
