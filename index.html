@@ -2477,7 +2477,9 @@ const messages = {
   limit: '已达到本次可添加订单上限',
   noAmount: '该订单可开票金额为 0',
 };
+const mixedStoresMessage = '合并开票仅支持同一门店的订单，请移除其他门店的订单后继续。';
 const scanStatusLabels = {
+  storeMismatch: '跨门店订单',
   invoiced: '已开专票',
   returned: '已全额退款',
   pending: '已有专票申请',
@@ -2621,7 +2623,11 @@ function groupInvoices(r) {
   }
   return [...groups.values()];
 }
+const selectedStore = () => orderBy(draft.ids[0])?.source;
+const hasMixedStores = orders => new Set(orders.map(o=>o.source.code)).size>1;
 function eligibility(o,forAdd=false) {
+  const lockedStore=forAdd?selectedStore():null;
+  if(lockedStore && o.source.code!==lockedStore.code) return 'storeMismatch';
   if(o.block) return o.block;
   if(!orderAmounts(o).available) return 'noAmount';
   if(forAdd && draft.ids.includes(o.id)) return 'duplicate';
@@ -2760,7 +2766,8 @@ function newDraft(kind) {
   else startSearch('single');
 }
 function startSearch(context) {
-  query={term:'',store:store.code,register:'',error:''};
+  const queryStore=context==='add'?(selectedStore()||store):store;
+  query={term:'',store:queryStore.code,register:'',error:''};
   go('query',{context});
 }
 function renderQuery() {
@@ -2819,6 +2826,7 @@ function openOrder(id,context='read') {
 function renderSelection() {
   const chosen=draft.ids.map(orderBy);
   const exceedsLimit=chosen.length>flags.limit;
+  const mixedStores=hasMixedStores(chosen);
   const estimate=chosen.reduce((total,o)=>total+orderAmounts(o).available,0);
   const clear=chosen.length?textButton('清空','clear-selection',undefined,'danger-action'):'';
   const tools=`<div class="row selection-tools"><span>${clear}</span>${textButton(icon('plus')+' 添加订单','add-order')}</div>`;
@@ -2829,9 +2837,10 @@ function renderSelection() {
     return orderCard(o,{showAvailable:true,action:'inspect-selected',actions,warning});
   }).join('');
   const totals=`<div class="selection-totals"><p class="selection-count">已选订单 ${chosen.length} 笔</p><p class="selection-estimate"><span class="label">预计开票金额</span><strong class="amount">${money(estimate)}</strong></p></div>`;
-  const review=btn('核对开票信息','start-review',undefined,'primary',!chosen.length||exceedsLimit||chosen.some(o=>eligibility(o)));
+  const review=btn('核对开票信息','start-review',undefined,'primary',!chosen.length||exceedsLimit||mixedStores||chosen.some(o=>eligibility(o)));
+  const storeHint=mixedStores?notice('已选订单涉及多个门店',mixedStoresMessage,true):'';
   const limitHint=exceedsLimit?notice('超出订单笔数上限',`本次最多可选 ${flags.limit} 笔，请移除多余订单。`,true):'';
-  frame('已选待开票订单',tools+`<main class="selection-list">${limitHint+(entries||empty('暂无已选订单'))}</main>`,footer(totals+review,'selection-footer'));
+  frame('已选待开票订单',tools+`<main class="selection-list">${storeHint+limitHint+(entries||empty('暂无已选订单'))}</main>`,footer(totals+review,'selection-footer'));
 }
 function renderQueryResult() {
   const cards=current.ids.map(id=>{
@@ -2854,7 +2863,9 @@ function renderOrder() {
   const amounts=orderAmounts(o);
   const pay=box('<h2>支付方式</h2>'+pairs(amounts.payments.map(p=>[p.name,money(p.paid)]),'divided'));
   const refund=amounts.refund?box(rowLink('退换货订单',`<span class="negative">1 笔，共 ${money(-amounts.refund)}</span>`,'refund-list',o.id)):'';
-  const warning=blocker?notice('无法申请',messages[blocker],true)
+  const warning=blocker==='storeMismatch'
+    ?notice('无法添加',`合并开票仅支持同一门店的订单，请添加${selectedStore().name}的订单。`,true)
+    :blocker?notice('无法申请',messages[blocker],true)
     :o.oldOrdinary&&active?notice('已开具增值税普通发票','审批通过后，原普通发票将整张红冲并按本次申请重新开具。'):'';
   const foot=active?footer(blocker
     ?btn('重新查询','search-again')
@@ -2966,6 +2977,10 @@ function renderOrderLinks() {
   frame('已选订单',main(cards));
 }
 function generate() {
+  if(draft.kind==='multi' && hasMixedStores(draft.ids.map(orderBy))){
+    alertMessage(mixedStoresMessage);
+    return;
+  }
   if(!draft.reason.trim()){
     document.querySelector('#reason-error').hidden=false;
     document.querySelector('#reason').focus();
@@ -3254,7 +3269,7 @@ const actions={
   'clear-selection':clearSelection,
   'start-review':()=>{
     const chosen=draft.ids.map(orderBy);
-    if(chosen.length&&chosen.length<=flags.limit&&!chosen.some(o=>eligibility(o)))go('review');
+    if(chosen.length&&chosen.length<=flags.limit&&!hasMixedStores(chosen)&&!chosen.some(o=>eligibility(o)))go('review');
   },
   'refund-list':id=>go('refund-list',{id}),
   'refund-detail':id=>go('refund-detail',{id}),
