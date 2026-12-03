@@ -2948,7 +2948,7 @@ function formFields(value,{single=false,showReasonHint=false}={}) {
   const imageLabel=single?'<span>补充图片</span>'+imageHelp:`<div class="attachment-label"><span>补充图片</span>${imageHelp}</div>`;
   const maxFiles=attachmentLimit(value);
   return `<div class="input-row"><label for="reason">申请原因 <span class="required">*</span></label>${reasonHint}<textarea id="reason" maxlength="${reasonLimit}" placeholder="请填写申请原因">${esc(value.reason)}</textarea><p class="notes-count hint"><span id="notes-count">${value.reason.length}</span>/${reasonLimit}</p><p id="reason-error" role="alert" class="form-error" hidden>请填写申请原因</p></div>
-    <div class="input-row">${imageLabel}<div class="attach">${files}${value.files.length<maxFiles?`<label class="add-image" aria-label="上传补充图片">${icon('plus')}<input aria-label="上传补充图片" id="attachment" type="file" accept="image/*" multiple></label>`:''}</div></div>`;
+    <div class="input-row">${imageLabel}<div class="attach">${value.files.length<maxFiles?`<label class="add-image" aria-label="上传补充图片">${icon('plus')}<input aria-label="上传补充图片" id="attachment" type="file" accept="image/*" multiple></label>`:''}${files}</div></div>`;
 }
 function contentChoices(v) {
   return [['detail','商品明细'],['project','指定项目']].map(([key,label])=>`<label class="choice"><input type="radio" name="bill-content" value="${key}" ${v.content===key?'checked':''}>${label}</label>`).join('');
