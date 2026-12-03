@@ -2455,6 +2455,8 @@ var qrcode = function() {
 
 const localKey = 'sqb-b2c-special-invoice-v1';
 const multiSelectionKey = localKey + '-multi-selection';
+const reasonLimit = 200;
+const attachmentLimit = request => request.kind==='multi' ? 20 : 3;
 const settings = new URLSearchParams(location.search);
 const flags = {
   multi: settings.get('multi') !== '0',
@@ -2588,18 +2590,7 @@ try {
 function persist() {
   try { localStorage.setItem(localKey,JSON.stringify(records)); } catch {}
 }
-let savedMultiIds=[];
-function readMultiSelection() {
-  try {
-    const stored=JSON.parse(localStorage.getItem(multiSelectionKey));
-    if(Array.isArray(stored)) savedMultiIds=[...new Set(stored.filter(id=>orderBy(id)))];
-  } catch {}
-  return [...savedMultiIds];
-}
-function saveMultiSelection(ids) {
-  savedMultiIds=[...ids];
-  try { localStorage.setItem(multiSelectionKey,JSON.stringify(savedMultiIds)); } catch {}
-}
+try { localStorage.removeItem(multiSelectionKey); } catch {}
 function stateOf(r) {
   if(r.status!=='review' || !r.submitted) return r.status;
   const elapsed=Date.now()-r.submitted;
@@ -2685,7 +2676,14 @@ function go(view,data={}) {
   render();
   window.scrollTo(0,0);
 }
-function back() {
+function back(confirmed=false) {
+  if(current.view==='selection' && draft?.ids.length){
+    if(!confirmed){
+      ask('退出合并开票？','退出后不会保留已选订单。',()=>back(true),'继续选单','退出');
+      return;
+    }
+    draft=null;
+  }
   if(current.view==='edit')editing=null;
   current=trail.pop() || {view:'store-home'};
   render();
@@ -2704,8 +2702,8 @@ function alertMessage(message) {
   toast.hidden=false;
   flashTimer=setTimeout(()=>toast.hidden=true,2400);
 }
-function ask(title,message,confirm,dismissLabel='返回') {
-  dialog.innerHTML=`<h2 id="dialog-title">${esc(title)}</h2><p>${esc(message)}</p><div class="split"><button class="btn secondary-btn" type="button" id="dismiss">${esc(dismissLabel)}</button><button class="btn primary" type="button" id="accept">确定</button></div>`;
+function ask(title,message,confirm,dismissLabel='返回',acceptLabel='确定') {
+  dialog.innerHTML=`<h2 id="dialog-title">${esc(title)}</h2><p>${esc(message)}</p><div class="split"><button class="btn secondary-btn" type="button" id="dismiss">${esc(dismissLabel)}</button><button class="btn primary" type="button" id="accept">${esc(acceptLabel)}</button></div>`;
   dialog.querySelector('#dismiss').onclick=()=>dialog.close();
   dialog.querySelector('#accept').onclick=()=>{dialog.close();confirm();};
   dialog.showModal();
@@ -2761,7 +2759,7 @@ function renderHome() {
 }
 function newDraft(kind) {
   editing=null;
-  draft={kind,ids:kind==='multi'?readMultiSelection():[],reason:'',files:[],content:'detail',project:'箱包'};
+  draft={kind,ids:[],reason:'',files:[],content:'detail',project:'箱包'};
   if(kind==='multi') go('selection');
   else startSearch('single');
 }
@@ -2909,7 +2907,8 @@ function renderReview() {
   const detail=`<div class="amount-detail-link">${textButton('查看明细','review-amounts')}</div>`;
   const summary=box(rowLink('已选订单',`<span>共 ${draft.ids.length} 笔</span>`,'review-orders')+total+detail,'amount-summary');
   const foot=footer(btn('确认申请','generate',undefined,'primary',!lines.length));
-  frame('核对开票信息',main(summary+applicationFields(draft)),foot);
+  const refundHint=notice('退换货开票提示','任一关联订单发生退换货，系统会自动红冲受影响的整张发票。红冲成功后，如有剩余可开票金额，系统会自动重开。',true);
+  frame('核对开票信息',main(summary+refundHint+applicationFields(draft)),foot);
 }
 function showOrderAmounts(id) {
   const o=orderBy(id);
@@ -2928,6 +2927,7 @@ function showOrderAmounts(id) {
     ${breakdown('不可开票金额',excluded,excludedRows)}
     <div class="check-total invoice-total"><span>可开票金额</span><strong class="amount">${money(available)}</strong></div>`;
   amountDialog.querySelector('button').onclick=()=>amountDialog.close();
+  if(['review','amount-orders'].includes(current.view) && paidRows.length)amountDialog.querySelector('details').open=true;
   amountDialog.showModal();
 }
 function renderAmountOrders() {
@@ -2945,8 +2945,9 @@ function formFields(value,{single=false,showReasonHint=false}={}) {
   const reasonHint=showReasonHint?'<p class="label">仅公对公转账才可开具专票</p>':'';
   const imageHelp=single?'<p class="label">请上传公对公转账付款截图</p>':`<button type="button" class="text-action" aria-haspopup="dialog" aria-controls="attachment-example" ${attrs('attachment-example')}>查看示意</button>`;
   const imageLabel=single?'<span>补充图片</span>'+imageHelp:`<div class="attachment-label"><span>补充图片</span>${imageHelp}</div>`;
-  return `<div class="input-row"><label for="reason">申请原因 <span class="required">*</span></label>${reasonHint}<textarea id="reason" maxlength="100" placeholder="请填写申请原因">${esc(value.reason)}</textarea><p class="notes-count hint"><span id="notes-count">${value.reason.length}</span>/100</p><p id="reason-error" role="alert" class="form-error" hidden>请填写申请原因</p></div>
-    <div class="input-row">${imageLabel}<div class="attach">${files}${value.files.length<3?`<label class="add-image" aria-label="上传补充图片">${icon('plus')}<input aria-label="上传补充图片" id="attachment" type="file" accept="image/*" multiple></label>`:''}</div></div>`;
+  const maxFiles=attachmentLimit(value);
+  return `<div class="input-row"><label for="reason">申请原因 <span class="required">*</span></label>${reasonHint}<textarea id="reason" maxlength="${reasonLimit}" placeholder="请填写申请原因">${esc(value.reason)}</textarea><p class="notes-count hint"><span id="notes-count">${value.reason.length}</span>/${reasonLimit}</p><p id="reason-error" role="alert" class="form-error" hidden>请填写申请原因</p></div>
+    <div class="input-row">${imageLabel}<div class="attach">${files}${value.files.length<maxFiles?`<label class="add-image" aria-label="上传补充图片">${icon('plus')}<input aria-label="上传补充图片" id="attachment" type="file" accept="image/*" multiple></label>`:''}</div></div>`;
 }
 function contentChoices(v) {
   return [['detail','商品明细'],['project','指定项目']].map(([key,label])=>`<label class="choice"><input type="radio" name="bill-content" value="${key}" ${v.content===key?'checked':''}>${label}</label>`).join('');
@@ -3000,7 +3001,6 @@ function generate() {
   };
   records.unshift(r);
   persist();
-  if(draft.kind==='multi') saveMultiSelection([]);
   current={view:'qr',id:r.id};
   trail=[{view:'store-home'},{view:'home'}];
   render();
@@ -3075,8 +3075,8 @@ function consumerAmountSummary(record) {
   const count=record.ids.length;
   const estimate=money(record.amount);
   return box(`<dl class="consumer-order-overview">
-    <div><dt>订单笔数</dt><dd>${count} 笔</dd></div>
-    <div><dt>开票总额</dt><dd class="amount"><button type="button" class="consumer-amount-link" aria-label="${estimate}，查看发票金额详情" aria-haspopup="dialog" aria-controls="consumer-orders-dialog" ${attrs('consumer-orders')}>${estimate}</button></dd></div>
+    <div><dt>订单笔数</dt><dd><button type="button" class="consumer-amount-link" aria-label="${count} 笔，查看发票金额详情" aria-haspopup="dialog" aria-controls="consumer-orders-dialog" ${attrs('consumer-orders')}>${count} 笔</button></dd></div>
+    <div><dt>开票总额</dt><dd class="amount">${estimate}</dd></div>
   </dl>${breakdown}<p class="hint consumer-amount-note">最终金额以实际开具的发票为准</p>`);
 }
 function consumerOrderCard(order,estimated) {
@@ -3214,7 +3214,6 @@ function clearSelection() {
   if(!draft.ids.length)return;
   ask('清空已选订单',`是否清空已选择的 ${draft.ids.length} 笔订单？`,()=>{
     draft.ids=[];
-    saveMultiSelection(draft.ids);
     render();
   },'取消');
 }
@@ -3257,13 +3256,11 @@ const actions={
   'commit-order':id=>{
     if(eligibility(orderBy(id),true))return;
     draft.ids.push(id);
-    saveMultiSelection(draft.ids);
     backTo('selection');
   },
   'choose-single':id=>{if(!eligibility(orderBy(id))){draft.ids=[id];go('single-application');}},
   'remove':id=>{
     draft.ids=draft.ids.filter(x=>x!==id);
-    saveMultiSelection(draft.ids);
     render();
   },
   'clear-selection':clearSelection,
@@ -3329,7 +3326,14 @@ app.addEventListener('change',event=>{
   }
   if(input.id==='attachment'){
     const value=editing||draft;
-    value.files.push(...[...input.files].filter(file=>file.type.startsWith('image/')).slice(0,3-value.files.length).map(file=>file.name));
+    const images=[...input.files].filter(file=>file.type.startsWith('image/'));
+    const maxFiles=attachmentLimit(value);
+    if(value.files.length+images.length>maxFiles){
+      input.value='';
+      alertMessage(`最多上传 ${maxFiles} 张图片`);
+      return;
+    }
+    value.files.push(...images.map(file=>file.name));
     render();
   }
 });
@@ -3359,6 +3363,13 @@ setInterval(()=>{
 },1000);
 const deepLink=new URLSearchParams(location.hash.slice(1)).get('fill');
 if(deepLink){current={view:'buyer',id:deepLink};}
+window.addEventListener('pageshow',event=>{
+  if(!event.persisted || draft?.kind!=='multi')return;
+  if(current.view==='selection'||trail.some(page=>page.view==='selection')){
+    draft=null;
+    home();
+  }
+});
 render();
 </script>
 </body>
