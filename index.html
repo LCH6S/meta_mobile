@@ -2908,7 +2908,7 @@ function renderReview() {
   const summary=box(rowLink('已选订单',`<span>共 ${draft.ids.length} 笔</span>`,'review-orders')+total+detail,'amount-summary');
   const foot=footer(btn('确认申请','generate',undefined,'primary',!lines.length));
   const refundHint=notice('退换货开票提示','任一关联订单发生退换货，系统会自动红冲受影响的整张发票。红冲成功后，如有剩余可开票金额，系统会自动重开。',true);
-  frame('核对开票信息',main(summary+refundHint+applicationFields(draft)),foot);
+  frame('核对开票信息',main(refundHint+summary+applicationFields(draft)),foot);
 }
 function showOrderAmounts(id) {
   const o=orderBy(id);
