@@ -2860,7 +2860,7 @@ function renderOrder() {
   const showAmounts=active || current.context==='selected';
   const info=box('<h2>订单信息</h2>'+pairs([...orderFields(o),...(showAmounts?[expectedOrderAmount(o)]:[])]));
   const amounts=orderAmounts(o);
-  const pay=box('<h2>支付方式</h2>'+pairs(amounts.payments.map(p=>[p.name,money(p.paid)]),'divided'));
+  const pay=box('<h2>交易方式</h2>'+pairs(amounts.payments.map(p=>[p.name,money(p.paid)]),'divided'));
   const refund=amounts.refund?box(rowLink('退换货订单',`<span class="negative">1 笔，共 ${money(-amounts.refund)}</span>`,'refund-list',o.id)):'';
   const warning=blocker==='storeMismatch'
     ?notice('无法添加',`合并开票仅支持同一门店的订单，请添加${selectedStore().name}的订单。`,true)
@@ -2881,7 +2881,7 @@ function renderRefund(list) {
   } else {
     const items=o.items.filter(i=>i.returned).map(i=>`<div class="item"><div>${esc(i.name)}<p class="secondary">${esc(i.description)}</p></div><span>${i.returned}</span><span class="amount">${money(-i.returned*i.unit)}</span></div>`).join('');
     const refunds=amounts.payments.filter(p=>p.refund).map(p=>[p.name,money(-p.refund)]);
-    frame('退换货订单详情',main(box('<h2>订单信息</h2>'+pairs([['订单号',esc(refund.id)],['门店名称',esc(o.source.name)],['门店号',esc(o.source.code)],['下单时间',esc(refund.at)],['原订单号',esc(o.id)]]))+box('<h2>商品信息</h2>'+items)+box('<h2>退款方式</h2>'+pairs(refunds,'divided'))));
+    frame('退换货订单详情',main(box('<h2>订单信息</h2>'+pairs([['订单号',esc(refund.id)],['门店名称',esc(o.source.name)],['门店号',esc(o.source.code)],['下单时间',esc(refund.at)],['原订单号',esc(o.id)]]))+box('<h2>商品信息</h2>'+items)+box('<h2>交易方式</h2>'+pairs(refunds,'divided'))));
   }
 }
 function contentName(d) {
